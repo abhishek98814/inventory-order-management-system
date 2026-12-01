@@ -6,8 +6,6 @@ const AuthContext = createContext(null);
 
 const VALID_ROLES = Object.values(ROLES);
 
-// Read the saved user so a refresh keeps you logged in.
-// Ignore anything that doesn't look like a real user from this app.
 const loadUser = () => {
   try {
     const saved = JSON.parse(localStorage.getItem('user'));

@@ -26,7 +26,6 @@ export default function Navbar() {
 
   if (!user) return null;
 
-  // Falls back to an empty list if the role is unknown, so it never crashes
   const links = LINKS[user.role] || [];
 
   const handleLogout = () => {

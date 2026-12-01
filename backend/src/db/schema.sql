@@ -26,6 +26,17 @@ CREATE TABLE products (
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE product_images (
+  id         SERIAL PRIMARY KEY,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  image_url  VARCHAR(500) NOT NULL,
+  alt_text   VARCHAR(255),
+  is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+
 CREATE TABLE orders (
   id           SERIAL PRIMARY KEY,
   customer_id  INTEGER NOT NULL REFERENCES users(id),
@@ -59,3 +70,5 @@ CREATE INDEX idx_order_items_order_id  ON order_items(order_id);
 CREATE INDEX idx_products_wholesaler   ON products(wholesaler_id);
 
 
+CREATE UNIQUE INDEX uq_product_primary_image
+  ON product_images(product_id) WHERE is_primary = TRUE;
