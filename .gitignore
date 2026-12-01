@@ -44,4 +44,4 @@ Thumbs.db
 *.swp
 
 # PostgreSQL commands
-pgcommand.txt
+pgcommand.txt.env.test

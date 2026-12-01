@@ -1,0 +1,45 @@
+ALTER USER postgres PASSWORD 'abhishek890';
+CREATE DATABASE inventory_db;
+\q
+
+DROP TABLE IF EXISTS stoct_movements, order_items, products, users, CASCADE;
+
+
+
+
+
+
+
+const {AppError} = require('../utils/AppError')
+
+
+const validate = (schema) => {
+    const result = schema.safeParse(req.body);
+    if(!result.success){
+        const message = result.error.issues
+        .map((issue) => `${issue.path.join('')}: ${issue.message}`).join(', ');
+        throw new AppError(message, 400);
+        return next(new AppError(message, 400));
+    }
+    req.body = result.data 
+    next()
+}
+
+module.exports = validate
+
+
+class AppError extends Error {
+    constructor(message, statusCode = 500){
+        super(message);
+        this.statusCode = statusCode;
+        this.isOPerational = true;
+        Error.captureStackTrace(this, this.constructor);
+    }
+}
+
+module.exports = AppError;
+
+
+
+
+
