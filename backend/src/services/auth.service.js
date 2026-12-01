@@ -3,7 +3,7 @@ const bcrypt = require('bcrypt')
 const jwt = require('jsonwebtoken')
 const pool = require('../config/db')
 const env = require('../config/env')
-const { AppError } = require('../utils/AppError')
+const AppError = require('../utils/AppError')
 
 
 const SALT_ROUNDS = 12;

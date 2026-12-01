@@ -9,7 +9,7 @@ const { createProductSchema, stockAdjustSchema } = require('../validators/produc
 const router = express.Router();
 
 router.param('id', validateId);
-router.use(authenticate); // every product route needs a login
+router.use(authenticate); 
 
 const staff = authorize('admin', 'wholesaler');
 
@@ -20,5 +20,6 @@ router.post('/', staff, validate(createProductSchema), productController.create)
 router.put('/:id', staff, validate(createProductSchema), productController.update);
 router.patch('/:id/stock', staff, validate(stockAdjustSchema), productController.adjustStock);
 router.delete('/:id', staff, productController.remove);
+router.get('/:id/stock-history', staff, productController.stockHistory);
 
 module.exports = router;

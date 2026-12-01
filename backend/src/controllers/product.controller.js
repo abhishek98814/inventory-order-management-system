@@ -39,4 +39,14 @@ const remove = asyncHandler(async (req, res) => {
   res.status(204).send();
 });
 
-module.exports = { list, getOne, create, update, adjustStock, remove };
+
+
+const stockHistory = asyncHandler(async (req, res) => {
+  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+  const data = await productService.stockHistory(Number(req.params.id), req.user, { page, limit });
+  res.status(200).json({ status: 'success', data });
+});
+
+module.exports = { list, getOne, create, update, adjustStock, remove, stockHistory };
+

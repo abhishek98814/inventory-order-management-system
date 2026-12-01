@@ -130,4 +130,20 @@ const adjustStock = async (id, change, user) => {
   }
 };
 
-module.exports = { list, getById, create, update, remove, adjustStock };
+const stockHistory = async (id, user, { page, limit }) => {
+  await assertCanModify(id, user); 
+
+  const { rows } = await pool.query(
+    `SELECT sm.id, sm.change, sm.reason, sm.user_id, u.name AS user_name, sm.created_at
+       FROM stock_movements sm
+       LEFT JOIN users u ON u.id = sm.user_id
+      WHERE sm.product_id = $1
+      ORDER BY sm.created_at DESC, sm.id DESC
+      LIMIT $2 OFFSET $3`,
+    [id, limit, (page - 1) * limit]
+  );
+  return { movements: rows, pagination: { page, limit } };
+};
+
+module.exports = { list, getById, create, update, remove, adjustStock, stockHistory };
+
