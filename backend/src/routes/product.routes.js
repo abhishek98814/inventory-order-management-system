@@ -5,7 +5,8 @@ const authorize = require('../middleware/authorize');
 const validate = require('../middleware/validate');
 const validateId = require('../middleware/validateId');
 const { uploadImage } = require('../middleware/upload');
-const { createProductSchema, stockAdjustSchema } = require('../validators/product.validator');
+// const { createProductSchema, stockAdjustSchema } = require('../validators/product.validator');
+const { createProductSchema, updateProductSchema, stockAdjustSchema } = require('../validators/product.validator');
 
 const router = express.Router();
 
@@ -20,6 +21,7 @@ router.get('/:id', productController.getOne);
 
 router.post('/', staff, validate(createProductSchema), productController.create);
 router.put('/:id', staff, validate(createProductSchema), productController.update);
+router.put('/:id', staff, validate(updateProductSchema), productController.update);
 router.delete('/:id', staff, productController.remove);
 
 router.patch('/:id/stock', staff, validate(stockAdjustSchema), productController.adjustStock);

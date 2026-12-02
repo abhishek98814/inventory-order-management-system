@@ -28,7 +28,10 @@ api.interceptors.response.use(
 );
 
 // Turn any error into a readable message for the UI
-export const getErrorMessage = (error) =>
-  error.response?.data?.message || 'Something went wrong. Please try again.';
+// export const getErrorMessage = (error) =>
+//   error.response?.data?.message || 'Something went wrong. Please try again.';
 
+
+export const getErrorMessage = (error, fallback = 'Something went wrong. Please try again.') =>
+  error.response?.data?.message || fallback;
 export default api;

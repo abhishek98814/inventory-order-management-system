@@ -3,7 +3,7 @@ import { Toaster } from 'react-hot-toast';
 import AuthLayout from './components/layout/AuthLayout';
 import ProtectedLayout from './components/layout/ProtectedLayout';
 import ProtectedRoute from './components/ProtectedRoute';
-import Home from './pages/Home';
+import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Products from './pages/customer/Products';
@@ -19,15 +19,18 @@ export default function App() {
     <>
       <Toaster position="top-right" />
       <Routes>
+        {/* Public home page */}
+        <Route path="/" element={<Landing />} />
+
+        {/* Login and register: full-screen split layout */}
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
         </Route>
 
+      
         <Route element={<ProtectedLayout />}>
-          <Route path="/" element={<Home />} />
-
-          {/* Customer */}
+       
           <Route path="/products" element={
             <ProtectedRoute roles={customerOnly}><Products /></ProtectedRoute>
           } />
@@ -35,8 +38,8 @@ export default function App() {
             <ProtectedRoute roles={customerOnly}><Cart /></ProtectedRoute>
           } />
 
-          {/* Wholesaler / Admin */}
-          <Route path="/wholesaler/products" element={
+         
+          <Route path="/manage-products" element={
             <ProtectedRoute roles={staffOnly}><WholesalerProducts /></ProtectedRoute>
           } />
         </Route>

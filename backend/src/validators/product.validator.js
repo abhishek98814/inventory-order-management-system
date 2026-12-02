@@ -28,4 +28,7 @@ const stockAdjustSchema = z.object({
     .refine((n) => n !== 0, 'change must not be zero'),
 });
 
-module.exports = { createProductSchema, stockAdjustSchema };
+const updateProductSchema = createProductSchema.omit({ stockQuantity: true });
+
+module.exports = { createProductSchema, updateProductSchema, stockAdjustSchema };
+// module.exports = { createProductSchema, stockAdjustSchema };

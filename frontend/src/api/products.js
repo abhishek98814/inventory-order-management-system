@@ -1,30 +1,49 @@
 import api from './axios';
 
-// Existing: used by the customer Products page
-export const getProducts = (params) =>
-  api.get('/products', { params }).then((res) => res.data.data);
+export { getErrorMessage } from './axios';
 
-// Wholesaler / admin
-export const productService = {
-  list: ({ page = 1, limit = 10, search = '' } = {}) =>
-    getProducts({ page, limit, search }), // { products, pagination }
+const unwrap = (res) => res.data.data;
 
-  create: (payload) =>
-    api.post('/products', payload).then((res) => res.data.data.product),
+export const getProducts = (params) => api.get('/products', { params }).then(unwrap);
 
-  update: (id, payload) =>
-    api.put(`/products/${id}`, payload).then((res) => res.data.data.product),
 
-  adjustStock: (id, change) =>
-    api.patch(`/products/${id}/stock`, { change }).then((res) => res.data.data.product),
+export const getProduct = (id) => api.get(`/products/${id}`).then((res) => unwrap(res).product);
 
-  remove: (id) => api.delete(`/products/${id}`),
+export const createProduct = (body) =>
+  api.post('/products', body).then((res) => unwrap(res).product);
 
-  stockHistory: (id, { page = 1, limit = 10 } = {}) =>
-    api
-      .get(`/products/${id}/stock-history`, { params: { page, limit } })
-      .then((res) => res.data.data), // { movements, pagination }
+export const updateProduct = (id, body) =>
+  api.put(`/products/${id}`, body).then((res) => unwrap(res).product);
+
+export const deleteProduct = (id) => api.delete(`/products/${id}`);
+
+export const adjustStock = (id, change) =>
+  api.patch(`/products/${id}/stock`, { change }).then((res) => unwrap(res).product);
+
+export const getStockHistory = (id, params) =>
+  api.get(`/products/${id}/stock-history`, { params }).then(unwrap);
+
+export const uploadProductImage = (id, file) => {
+  const form = new FormData();
+  form.append('image', file); 
+  return api.post(`/products/${id}/images`, form).then((res) => unwrap(res).image);
 };
 
-export const getErrorMessage = (err, fallback = 'Something went wrong') =>
-  err?.response?.data?.message || err?.message || fallback;
+export const setPrimaryImage = (id, imageId) =>
+  api.patch(`/products/${id}/images/${imageId}/primary`);
+
+export const deleteProductImage = (id, imageId) =>
+  api.delete(`/products/${id}/images/${imageId}`);
+
+export const productService = {
+  list: getProducts,
+  get: getProduct,
+  create: createProduct,
+  update: updateProduct,
+  remove: deleteProduct,
+  adjustStock,
+  stockHistory: getStockHistory,
+  addImage: uploadProductImage,
+  setPrimaryImage,
+  removeImage: deleteProductImage,
+};

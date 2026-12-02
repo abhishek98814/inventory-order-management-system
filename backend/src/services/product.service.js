@@ -93,19 +93,7 @@ const create = async (data, user) => {
   return rows[0];
 };
 
-const update = async (id, data, user) => {
-  await assertCanModify(id, user);
 
-  const { rows } = await pool.query(
-    `UPDATE products
-        SET name = $1, sku = $2, description = $3, price = $4,
-            stock_quantity = $5, updated_at = NOW()
-      WHERE id = $6
-      RETURNING ${COLUMNS}`,
-    [data.name, data.sku, data.description || null, data.price, data.stockQuantity, id]
-  );
-  return rows[0];
-};
 
 const remove = async (id, user) => {
   await assertCanModify(id, user);
@@ -147,6 +135,19 @@ const adjustStock = async (id, change, user) => {
   } finally {
     client.release();
   }
+};
+
+const update = async (id, data, user) => {
+  await assertCanModify(id, user);
+
+  const { rows } = await pool.query(
+    `UPDATE products
+        SET name = $1, sku = $2, description = $3, price = $4, updated_at = NOW()
+      WHERE id = $5
+      RETURNING ${COLUMNS}`,
+    [data.name, data.sku, data.description || null, data.price, id]
+  );
+  return rows[0];
 };
 
 const stockHistory = async (id, user, { page, limit }) => {
