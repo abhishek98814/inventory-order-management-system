@@ -4,6 +4,7 @@ import AuthLayout from './components/layout/AuthLayout';
 import ProtectedLayout from './components/layout/ProtectedLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 import Landing from './pages/Landing';
+
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Products from './pages/customer/Products';

@@ -16,7 +16,6 @@ export default function Topbar({ onMenuClick }) {
   const { count } = useCart();
   const { pathname } = useLocation();
 
-  // The page title comes from the menu item that matches the current URL
   const items = NAV_ITEMS[user.role] || [];
   const current = items.find((item) => pathname.startsWith(item.to));
   const firstName = user.name.split(' ')[0];

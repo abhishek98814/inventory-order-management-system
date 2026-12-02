@@ -1,28 +1,22 @@
-import Button from './Button';
+export default function Pagination({ page, totalPages, total, onChange }) {
+  if (totalPages <= 1) return null;
 
-export default function Pagination({ page, totalPages, total, noun = 'items', onChange, disabled }) {
+  const btn =
+    'rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40';
+
   return (
-    <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm text-slate-500">
-      <span>
-        Page {page} of {totalPages} · {total} {noun}
-      </span>
+    <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-5 sm:flex-row">
+      <p className="text-sm text-slate-500">
+        Page <span className="font-semibold text-slate-700">{page}</span> of{' '}
+        <span className="font-semibold text-slate-700">{totalPages}</span> · {total} products
+      </p>
       <div className="flex gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={disabled || page <= 1}
-          onClick={() => onChange(page - 1)}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={disabled || page >= totalPages}
-          onClick={() => onChange(page + 1)}
-        >
-          Next
-        </Button>
+        <button className={btn} disabled={page <= 1} onClick={() => onChange(page - 1)}>
+          ← Previous
+        </button>
+        <button className={btn} disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
+          Next →
+        </button>
       </div>
     </div>
   );
