@@ -1,9 +1,13 @@
 const asyncHandler = require('../utils/asyncHandler');
 const productService = require('../services/product.service');
 
+const parsePaging = (query) => ({
+  page: Math.max(parseInt(query.page, 10) || 1, 1),
+  limit: Math.min(Math.max(parseInt(query.limit, 10) || 20, 1), 100),
+});
+
 const list = asyncHandler(async (req, res) => {
-  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+  const { page, limit } = parsePaging(req.query);
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
   const data = await productService.list({ user: req.user, page, limit, search });
@@ -39,14 +43,39 @@ const remove = asyncHandler(async (req, res) => {
   res.status(204).send();
 });
 
-
-
 const stockHistory = asyncHandler(async (req, res) => {
-  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
-  const data = await productService.stockHistory(Number(req.params.id), req.user, { page, limit });
+  const data = await productService.stockHistory(
+    Number(req.params.id),
+    req.user,
+    parsePaging(req.query)
+  );
   res.status(200).json({ status: 'success', data });
 });
 
-module.exports = { list, getOne, create, update, adjustStock, remove, stockHistory };
+const addImage = asyncHandler(async (req, res) => {
+  const image = await productService.addImage(Number(req.params.id), req.file, req.user);
+  res.status(201).json({ status: 'success', data: { image } });
+});
 
+const setPrimaryImage = asyncHandler(async (req, res) => {
+  await productService.setPrimaryImage(
+    Number(req.params.id),
+    Number(req.params.imageId),
+    req.user
+  );
+  res.status(204).send();
+});
+
+const removeImage = asyncHandler(async (req, res) => {
+  await productService.removeImage(
+    Number(req.params.id),
+    Number(req.params.imageId),
+    req.user
+  );
+  res.status(204).send();
+});
+
+module.exports = {
+  list, getOne, create, update, adjustStock, remove, stockHistory,
+  addImage, setPrimaryImage, removeImage,
+};

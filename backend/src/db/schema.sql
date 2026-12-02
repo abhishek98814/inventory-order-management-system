@@ -1,6 +1,4 @@
-DROP TABLE IF EXISTS stock_movements, order_items, orders, products, users CASCADE;
-
-
+DROP TABLE IF EXISTS stock_movements, order_items, orders, product_images, products, users CASCADE;
 
 CREATE TABLE users (
   id            SERIAL PRIMARY KEY,
@@ -9,9 +7,9 @@ CREATE TABLE users (
   password_hash VARCHAR(255) NOT NULL,
   role          VARCHAR(20)  NOT NULL DEFAULT 'customer'
                 CHECK (role IN ('admin', 'wholesaler', 'customer')),
+  avatar_url    VARCHAR(255),
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
-
 
 CREATE TABLE products (
   id             SERIAL PRIMARY KEY,
@@ -35,7 +33,6 @@ CREATE TABLE product_images (
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-
 
 CREATE TABLE orders (
   id           SERIAL PRIMARY KEY,
@@ -64,11 +61,10 @@ CREATE TABLE stock_movements (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-
 CREATE INDEX idx_orders_customer_id    ON orders(customer_id);
 CREATE INDEX idx_order_items_order_id  ON order_items(order_id);
 CREATE INDEX idx_products_wholesaler   ON products(wholesaler_id);
-
+CREATE INDEX idx_product_images_product ON product_images(product_id);
 
 CREATE UNIQUE INDEX uq_product_primary_image
   ON product_images(product_id) WHERE is_primary = TRUE;
