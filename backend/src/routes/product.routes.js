@@ -19,8 +19,10 @@ const staff = authorize('admin', 'wholesaler');
 router.get('/', productController.list);
 router.get('/:id', productController.getOne);
 
+// router.post('/', staff, validate(createProductSchema), productController.create);
+// router.put('/:id', staff, validate(createProductSchema), productController.update);
+// router.put('/:id', staff, validate(updateProductSchema), productController.update);
 router.post('/', staff, validate(createProductSchema), productController.create);
-router.put('/:id', staff, validate(createProductSchema), productController.update);
 router.put('/:id', staff, validate(updateProductSchema), productController.update);
 router.delete('/:id', staff, productController.remove);
 

@@ -1,69 +1,85 @@
+import { useEffect, useState } from 'react';
+import { Check, Plus } from 'lucide-react';
 import { formatCurrency } from '../../utils/format';
-import { assetUrl, PLACEHOLDER } from '../../utils/assetUrl';
+import ProductThumb from './ProductThumb';
 
 const LOW_STOCK = 10;
 
-function StockBadge({ qty }) {
-  if (qty === 0) {
-    return (
-      <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 ring-1 ring-red-200">
-        Out of stock
-      </span>
-    );
-  }
-  if (qty <= LOW_STOCK) {
-    return (
-      <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-200">
-        Only {qty} left
-      </span>
-    );
-  }
-  return (
-    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
-      In stock
-    </span>
-  );
-}
+export default function ProductCard({ product, onAdd, onOpen }) {
+  const qty = Number(product.stock_quantity) || 0;
+  const soldOut = qty <= 0;
+  const low = !soldOut && qty <= LOW_STOCK;
 
-export default function ProductCard({ product, onAdd }) {
-  const outOfStock = product.stock_quantity === 0;
+  const [added, setAdded] = useState(false);
+  useEffect(() => {
+    if (!added) return undefined;
+    const timer = setTimeout(() => setAdded(false), 1200);
+    return () => clearTimeout(timer);
+  }, [added]);
+
+  const handleAdd = () => {
+    if (onAdd(product, 1) !== false) setAdded(true);
+  };
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
-      <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
-        <img
-          src={assetUrl(product.image_url) || PLACEHOLDER}
-          alt={product.name}
-          loading="lazy"
-          className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${
-            outOfStock ? 'opacity-60 grayscale' : ''
+    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
+      <button
+        type="button"
+        onClick={() => onOpen(product)}
+        aria-label={`View details for ${product.name}`}
+        className="relative block aspect-[4/3] w-full overflow-hidden rounded-none bg-slate-50 p-0 hover:bg-slate-50"
+      >
+        <ProductThumb
+          src={product.image_url}
+          name={product.name}
+          className={`h-full w-full p-2 transition duration-300 group-hover:scale-105 ${
+            soldOut ? 'opacity-50 grayscale' : ''
           }`}
-          onError={(e) => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.src = PLACEHOLDER;
-          }}
         />
-        <div className="absolute left-3 top-3">
-          <StockBadge qty={product.stock_quantity} />
-        </div>
-      </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{product.sku}</p>
-        <h3 className="mt-1 line-clamp-1 text-base font-semibold text-slate-900">{product.name}</h3>
-        <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm text-slate-500">
-          {product.description || 'No description available.'}
+        {soldOut && (
+          <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-red-600 shadow-sm">
+            Sold out
+          </span>
+        )}
+        {low && (
+          <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-700 shadow-sm">
+            Only {qty} left
+          </span>
+        )}
+      </button>
+
+      <div className="flex flex-1 flex-col p-3.5">
+        <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-400">
+          {product.sku}
         </p>
+        <button
+          type="button"
+          onClick={() => onOpen(product)}
+          title={product.name}
+          className="mt-0.5 block w-full truncate rounded-none bg-transparent p-0 text-left text-sm font-semibold text-slate-900 hover:bg-transparent hover:text-blue-600"
+        >
+          {product.name}
+        </button>
+        {product.description && (
+          <p className="mt-1 line-clamp-2 text-xs leading-4 text-slate-500">{product.description}</p>
+        )}
 
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <span className="text-xl font-bold text-slate-900">{formatCurrency(product.price)}</span>
+        {/* Price and button share one row, pinned to the bottom so all cards line up */}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+          <span className="text-base font-bold text-slate-900">{formatCurrency(product.price)}</span>
+
           <button
             type="button"
-            disabled={outOfStock}
-            onClick={() => onAdd(product)}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-300 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+            disabled={soldOut}
+            onClick={handleAdd}
+            aria-label={soldOut ? `${product.name} is sold out` : `Add ${product.name} to cart`}
+            className={`inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-white transition active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 ${
+              added ? 'bg-emerald-600 hover:bg-emerald-600' : 'bg-blue-600 hover:bg-blue-700'
+            }`}
           >
-            {outOfStock ? 'Sold out' : 'Add'}
+            {added ? <Check size={14} /> : <Plus size={14} />}
+            {soldOut ? 'Sold out' : added ? 'Added' : 'Add'}
           </button>
         </div>
       </div>

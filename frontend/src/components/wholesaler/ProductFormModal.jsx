@@ -11,7 +11,7 @@ import { assetUrl } from '../../utils/assetUrl';
 const MAX_IMAGES = 5; // same limit as the backend
 const EMPTY = { name: '', sku: '', description: '', price: '', stockQuantity: '' };
 
-const validate = (f, isEdit) => {
+const validate = (f) => {
   const e = {};
   if (!f.name.trim()) e.name = 'Name is required';
   else if (f.name.trim().length < 2) e.name = 'At least 2 characters';
@@ -26,16 +26,16 @@ const validate = (f, isEdit) => {
   else if (price < 0) e.price = 'Price cannot be negative';
   else if (Math.abs(price * 100 - Math.round(price * 100)) > 1e-6) e.price = 'Max 2 decimal places';
 
-  if (!isEdit) {
-    const stock = Number(f.stockQuantity);
-    if (f.stockQuantity === '' || !Number.isInteger(stock)) e.stockQuantity = 'Enter a whole number';
-    else if (stock < 0) e.stockQuantity = 'Stock cannot be negative';
-  }
+  const stock = Number(f.stockQuantity);
+  if (f.stockQuantity === '' || !Number.isInteger(stock)) e.stockQuantity = 'Enter a whole number';
+  else if (stock < 0) e.stockQuantity = 'Stock cannot be negative';
+  else if (stock > 1000000) e.stockQuantity = 'Too large';
+
   return e;
 };
 
 const inputClass = (err) =>
-  `mt-1 w-full rounded-lg border px-3 py-2 text-sm outline-none transition focus:ring-2 ${
+  `mt-1 w-full rounded-lg border px-3 py-2 text-sm outline-none transition focus:ring-2 disabled:bg-slate-50 disabled:text-slate-400 ${
     err
       ? 'border-red-400 focus:ring-red-200'
       : 'border-slate-300 focus:border-blue-500 focus:ring-blue-200'
@@ -98,6 +98,10 @@ export default function ProductFormModal({ open, onClose, product, onSaved }) {
   const [pending, setPending] = useState([]); // create mode: files waiting for Save
   const [imageBusy, setImageBusy] = useState(false);
 
+  // Edit mode: the stock the server had when this dialog opened. The change sent on
+  // save is (typed value - baseStock), so orders placed in the meantime are kept.
+  const [baseStock, setBaseStock] = useState(null);
+
   // Free the preview URLs when the component goes away
   const pendingRef = useRef([]);
   pendingRef.current = pending;
@@ -111,21 +115,29 @@ export default function ProductFormModal({ open, onClose, product, onSaved }) {
     onSaved?.();
   }, [queryClient, onSaved]);
 
-  const loadImages = useCallback(async (id) => {
+  // The list only has the cover image and a possibly old stock number.
+  // This brings every image, and (when syncStock is true) the current stock.
+  const loadProduct = useCallback(async (id, syncStock = false) => {
     try {
-      const full = await productService.get(id); // the list only has the cover, this has all images
+      const full = await productService.get(id);
       setImages(full.images || []);
+      if (syncStock) {
+        setBaseStock(full.stock_quantity);
+        setForm((f) => ({ ...f, stockQuantity: String(full.stock_quantity) }));
+      }
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Could not load images'));
+      toast.error(getErrorMessage(err, 'Could not load the product'));
     }
   }, []);
 
+  // Reset every time the dialog opens
   useEffect(() => {
     if (!open) return;
     setErrors({});
     pendingRef.current.forEach((p) => URL.revokeObjectURL(p.url));
     setPending([]);
     setImages([]);
+    setBaseStock(null);
     setForm(
       product
         ? {
@@ -133,17 +145,25 @@ export default function ProductFormModal({ open, onClose, product, onSaved }) {
             sku: product.sku,
             description: product.description || '',
             price: String(product.price),
-            stockQuantity: '',
+            stockQuantity: String(product.stock_quantity), // replaced by the fresh value below
           }
         : EMPTY
     );
-    if (product) loadImages(product.id);
-  }, [open, product, loadImages]);
+    if (product) loadProduct(product.id, true);
+  }, [open, product, loadProduct]);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const imageCount = isEdit ? images.length : pending.length;
   const canAddMore = imageCount < MAX_IMAGES;
+
+  // Edit mode: wait for the fresh stock before the field can be typed in
+  const stockReady = !isEdit || baseStock !== null;
+  const typedStock = Number(form.stockQuantity);
+  const stockChange =
+    isEdit && baseStock !== null && form.stockQuantity !== '' && Number.isInteger(typedStock)
+      ? typedStock - baseStock
+      : 0;
 
   // ----- images -----
   const handleAddImage = async (file) => {
@@ -154,7 +174,7 @@ export default function ProductFormModal({ open, onClose, product, onSaved }) {
     setImageBusy(true);
     try {
       await productService.addImage(product.id, file);
-      await loadImages(product.id);
+      await loadProduct(product.id);
       refreshList();
       toast.success('Image added');
     } catch (err) {
@@ -176,7 +196,7 @@ export default function ProductFormModal({ open, onClose, product, onSaved }) {
     setImageBusy(true);
     try {
       await productService.removeImage(product.id, imageId);
-      await loadImages(product.id);
+      await loadProduct(product.id);
       refreshList();
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not remove image'));
@@ -189,7 +209,7 @@ export default function ProductFormModal({ open, onClose, product, onSaved }) {
     setImageBusy(true);
     try {
       await productService.setPrimaryImage(product.id, imageId);
-      await loadImages(product.id);
+      await loadProduct(product.id);
       refreshList();
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not change cover'));
@@ -201,7 +221,7 @@ export default function ProductFormModal({ open, onClose, product, onSaved }) {
   // ----- save -----
   const submit = async (e) => {
     e.preventDefault();
-    const found = validate(form, isEdit);
+    const found = validate(form);
     setErrors(found);
     if (Object.keys(found).length) return;
 
@@ -215,8 +235,22 @@ export default function ProductFormModal({ open, onClose, product, onSaved }) {
     setSaving(true);
     try {
       if (isEdit) {
+        // 1. The details. The backend ignores stock on this endpoint.
         await productService.update(product.id, base);
-        toast.success('Product updated');
+
+        // 2. Stock, sent as a change. The database applies it to the CURRENT value.
+        if (stockChange !== 0) {
+          try {
+            await productService.adjustStock(product.id, stockChange);
+            toast.success('Product and stock updated');
+          } catch (err) {
+            toast.error(
+              `Details saved, but stock was not changed: ${getErrorMessage(err, 'try the Stock button')}`
+            );
+          }
+        } else {
+          toast.success('Product updated');
+        }
       } else {
         const created = await productService.create({
           ...base,
@@ -267,19 +301,31 @@ export default function ProductFormModal({ open, onClose, product, onSaved }) {
           <input className={inputClass(errors.sku)} value={form.sku} onChange={set('sku')} placeholder="e.g. MOUSE-001" />
         </Field>
 
-        <div className={isEdit ? '' : 'grid grid-cols-2 gap-4'}>
+        <div className="grid grid-cols-2 gap-4">
           <Field label="Price" error={errors.price}>
             <input type="number" step="0.01" min="0" className={inputClass(errors.price)} value={form.price} onChange={set('price')} placeholder="0.00" />
           </Field>
-          {!isEdit && (
-            <Field label="Opening stock" error={errors.stockQuantity}>
-              <input type="number" step="1" min="0" className={inputClass(errors.stockQuantity)} value={form.stockQuantity} onChange={set('stockQuantity')} placeholder="0" />
-            </Field>
-          )}
+          <Field label={isEdit ? 'Stock' : 'Opening stock'} error={errors.stockQuantity}>
+            <input
+              type="number"
+              step="1"
+              min="0"
+              className={inputClass(errors.stockQuantity)}
+              value={form.stockQuantity}
+              onChange={set('stockQuantity')}
+              placeholder="0"
+              disabled={!stockReady}
+            />
+          </Field>
         </div>
-        {isEdit && (
+
+        {isEdit && stockReady && (
           <p className="-mt-2 text-xs text-slate-500">
-            To change stock, use the Stock button on the products page. That keeps stock correct when customers are ordering.
+            {stockChange === 0
+              ? `Current stock is ${baseStock}.`
+              : `Current stock is ${baseStock}. Saving applies a change of ${
+                  stockChange > 0 ? '+' : ''
+                }${stockChange}, so any orders placed meanwhile are kept.`}
           </p>
         )}
 
@@ -333,7 +379,7 @@ export default function ProductFormModal({ open, onClose, product, onSaved }) {
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button type="submit" loading={saving} disabled={imageBusy}>
+          <Button type="submit" loading={saving} disabled={imageBusy || !stockReady}>
             {isEdit ? 'Save changes' : 'Create product'}
           </Button>
         </div>

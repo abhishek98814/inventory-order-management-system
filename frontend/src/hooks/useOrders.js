@@ -1,4 +1,11 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+
 import {
   cancelOrder,
   getMyOrders,
@@ -26,23 +33,31 @@ export const useOrder = (id) =>
   useQuery({
     queryKey: ['orders', 'detail', id],
     queryFn: () => getOrder(id),
-    enabled: Boolean(id), // only fetch while the dialog is open
+    enabled: Boolean(id),
   });
 
-// An order changes stock (products) and the admin numbers too, so refresh all three
+// Refresh related data after order operations
 const useOrderMutation = (mutationFn) => {
   const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn,
+
     onSettled: () => {
-      ['orders', 'products', 'admin'].forEach((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] })
+      ['orders', 'products', 'admin', 'cart'].forEach((key) =>
+        queryClient.invalidateQueries({
+          queryKey: [key],
+        })
       );
     },
   });
 };
 
 export const usePlaceOrder = () => useOrderMutation(placeOrder);
+
 export const useCancelOrder = () => useOrderMutation(cancelOrder);
+
 export const useUpdateOrderStatus = () =>
-  useOrderMutation(({ id, status }) => updateOrderStatus(id, status));
+  useOrderMutation(({ id, status }) =>
+    updateOrderStatus(id, status)
+  );

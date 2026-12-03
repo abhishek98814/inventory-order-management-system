@@ -24,7 +24,7 @@ import { formatCurrency } from '../../utils/format';
 import PageHeader from '../../components/ui/PageHeader';
 import StatCard from '../../components/ui/StatCard';
 import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/StatusBadge';
+import Badge from '../../components/ui/Badge';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorMessage from '../../components/ui/ErrorMessage';
 import Pagination from '../../components/ui/Pagination';
@@ -288,7 +288,8 @@ export default function ManageProducts() {
                           {p.wholesaler_id === user.id ? 'You' : p.wholesaler_name || 'Unassigned'}
                         </td>
                         <td className="px-5 py-3 font-medium text-slate-800">{formatCurrency(p.price)}</td>
-                        <td className="px-5 py-3"><StockBadge qty={p.stock_quantity} /></td>
+                        <td className="px-5 py-3"><StockBadge qty={p.stock_quantity
+} /></td>
                         <td className="px-5 py-3">
                           <Badge tone={p.is_active ? 'blue' : 'slate'}>
                             {p.is_active ? 'Active' : 'Deactivated'}

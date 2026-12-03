@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import {
   adjustStock,
   deleteProduct,
+  getProduct,
   getProducts,
   getStockHistory,
   setProductActive,
@@ -13,6 +14,14 @@ export const useProducts = (params) =>
     queryKey: ['products', 'list', params],
     queryFn: () => getProducts(params),
     placeholderData: keepPreviousData,
+  });
+
+// One product with its full image gallery. Only runs when an id is given.
+export const useProduct = (id) =>
+  useQuery({
+    queryKey: ['products', 'detail', id],
+    queryFn: () => getProduct(id),
+    enabled: Boolean(id),
   });
 
 export const useStockHistory = (id, params) =>

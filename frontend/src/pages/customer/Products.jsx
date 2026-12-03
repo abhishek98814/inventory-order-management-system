@@ -1,30 +1,47 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
+import { Search, SearchX, X } from 'lucide-react';
 import { useProducts } from '../../hooks/useProducts';
 import { useCart } from '../../context/CartContext';
+import Button from '../../components/ui/Button';
+import EmptyState from '../../components/ui/EmptyState';
 import ErrorMessage from '../../components/ui/ErrorMessage';
 import Pagination from '../../components/ui/Pagination';
 import ProductCard from '../../components/customer/ProductCard';
+import ProductQuickView from '../../components/customer/ProductQuickView';
 import ProductCardSkeleton from '../../components/ui/ProductCardSkeleton';
 
 const PAGE_SIZE = 12;
+const GRID = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5';
 
 export default function Products() {
   const [term, setTerm] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [quickView, setQuickView] = useState(null);
   const { addItem } = useCart();
 
-  const { data, isLoading, error } = useProducts({ page, limit: PAGE_SIZE, search });
+  const { data, isLoading, isFetching, error } = useProducts({
+    page,
+    limit: PAGE_SIZE,
+    search: search || undefined,
+  });
+
+  // Returns true or false, so the card knows whether to show its "Added" tick
+  const handleAdd = (product, quantity = 1) => {
+    try {
+      addItem(product, quantity);
+      toast.success(quantity > 1 ? `${quantity} × ${product.name} added to cart` : `${product.name} added to cart`);
+      return true;
+    } catch {
+      toast.error('Could not add to cart');
+      return false;
+    }
+  };
 
   const applySearch = (value) => {
     setPage(1);
     setSearch(value.trim());
-  };
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    applySearch(term);
   };
 
   const clearSearch = () => {
@@ -32,9 +49,9 @@ export default function Products() {
     applySearch('');
   };
 
-  const handleAdd = (product) => {
-    addItem(product);
-    toast.success(`${product.name} added to cart`);
+  const handleSearch = (e) => {
+    e.preventDefault();
+    applySearch(term);
   };
 
   const changePage = (p) => {
@@ -49,93 +66,96 @@ export default function Products() {
   const totalPages = Math.max(1, Math.ceil(pagination.total / pagination.limit));
 
   return (
-    <div className="mx-auto max-w-7xl">
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Products</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Browse our catalogue and add items to your cart.
-          </p>
-        </div>
-
+    <div>
+      {/* The top bar already shows the page title, so the page goes straight to the tools */}
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <form onSubmit={handleSearch} className="flex w-full gap-2 sm:max-w-md">
           <div className="relative flex-1">
-            <svg
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-              viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
+            <Search
+              size={18}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
             <input
               value={term}
               onChange={(e) => setTerm(e.target.value)}
               placeholder="Search by name or SKU"
-              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-9 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+              className="mt-0 w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-9 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
             />
             {term && (
               <button
                 type="button"
                 onClick={clearSearch}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-transparent p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
-                ✕
+                <X size={16} />
               </button>
             )}
           </div>
-          <button
-            type="submit"
-            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700"
-          >
-            Search
-          </button>
+          <Button type="submit" size="lg">Search</Button>
         </form>
-      </div>
 
-      {search && !isLoading && (
-        <p className="mb-4 text-sm text-slate-600">
-          {pagination.total} result{pagination.total === 1 ? '' : 's'} for{' '}
-          <span className="font-semibold text-slate-900">“{search}”</span>
+        <p className="text-sm text-slate-500">
+          <span className="font-semibold text-slate-900">{isLoading ? '...' : pagination.total}</span>{' '}
+          {search ? `results for "${search}"` : 'products'}
         </p>
-      )}
-
-      {/* Grid */}
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {isLoading &&
-          Array.from({ length: 8 }).map((_, i) => <ProductCardSkeleton key={i} />)}
-
-        {!isLoading &&
-          products.map((p) => <ProductCard key={p.id} product={p} onAdd={handleAdd} />)}
       </div>
 
-      {/* Empty state */}
-      {!isLoading && products.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-20 text-center">
-          <p className="text-lg font-semibold text-slate-700">No products found</p>
-          <p className="mt-1 text-sm text-slate-500">
-            {search ? 'Try a different search term.' : 'Please check back later.'}
-          </p>
-          {search && (
-            <button
-              onClick={clearSearch}
-              className="mt-4 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Clear search
-            </button>
-          )}
+      {isLoading && (
+        <div className={GRID}>
+          {Array.from({ length: 10 }).map((_, i) => (
+            <ProductCardSkeleton key={i} />
+          ))}
         </div>
       )}
 
-      {!isLoading && (
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          total={pagination.total}
-          onChange={changePage}
-        />
+      {!isLoading && products.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white">
+          <EmptyState
+            icon={SearchX}
+            title="No products found"
+            text={
+              search
+                ? 'Nothing matches your search. Try another keyword.'
+                : 'There are no products available right now. Please check back later.'
+            }
+            action={search && <Button onClick={clearSearch}>View all products</Button>}
+          />
+        </div>
       )}
+
+      {!isLoading && products.length > 0 && (
+        <>
+          {/* Slightly faded while the next page loads, so it never feels frozen */}
+          <div className={`${GRID} transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
+            {products.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                onAdd={handleAdd}
+                onOpen={setQuickView}
+              />
+            ))}
+          </div>
+
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              total={pagination.total}
+              noun="products"
+              onChange={changePage}
+              disabled={isFetching}
+            />
+          </div>
+        </>
+      )}
+
+      <ProductQuickView
+        product={quickView}
+        onClose={() => setQuickView(null)}
+        onAdd={handleAdd}
+      />
     </div>
   );
 }
