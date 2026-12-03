@@ -1,65 +1,121 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useAuth } from './AuthContext';
 
 const CartContext = createContext(null);
 
-const MAX_PER_ITEM = 1000;
-const limitFor = (stock) => Math.min(stock, MAX_PER_ITEM);
+const storageKey = (userId) => (userId ? `stockflow_cart_${userId}` : null);
+
+const read = (key) => {
+  if (!key) return [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+    if (!Array.isArray(parsed)) return [];
+    // Drop anything malformed so a bad value can never crash the page
+    return parsed.filter(
+      (i) => i && Number.isInteger(i.productId) && Number(i.quantity) > 0
+    );
+  } catch {
+    return [];
+  }
+};
+
+const write = (key, items) => {
+  if (!key) return;
+  try {
+    if (items.length === 0) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(items));
+  } catch {
+    // storage full or blocked: the cart still works for this session
+  }
+};
+
+const clampQuantity = (value, stock) => {
+  const qty = Math.floor(Number(value));
+  if (!Number.isFinite(qty) || qty < 1) return 1;
+  return stock != null ? Math.min(qty, Math.max(Number(stock), 1)) : qty;
+};
 
 export function CartProvider({ children }) {
-  const [items, setItems] = useState([]);
+  const { user } = useAuth();
+  const key = storageKey(user?.id);
 
-  const addItem = (product) =>
-    setItems((prev) => {
-      const existing = prev.find((i) => i.productId === product.id);
-      if (existing) {
-        return prev.map((i) =>
-          i.productId === product.id
-            ? { ...i, quantity: Math.min(i.quantity + 1, limitFor(product.stock_quantity)) }
-            : i
-        );
-      }
-      return [
-        ...prev,
-        {
-          productId: product.id,
-          name: product.name,
-          sku: product.sku,
-          price: product.price,
-          stock: product.stock_quantity,
-          quantity: 1,
-        },
-      ];
-    });
+  // The cart is tied to the user. When the user changes (login / logout),
+  // the matching cart is loaded in the same render, so one user's items
+  // are never written into another user's storage.
+  const [state, setState] = useState(() => ({ key, items: read(key) }));
+  let current = state;
+  if (state.key !== key) {
+    current = { key, items: read(key) };
+    setState(current);
+  }
+  const items = current.items;
 
-  const setQuantity = (productId, quantity) =>
-    setItems((prev) =>
-      prev.map((i) =>
-        i.productId === productId
-          ? { ...i, quantity: Math.max(1, Math.min(Number(quantity) || 1, limitFor(i.stock))) }
-          : i
-      )
-    );
+  useEffect(() => {
+    write(key, items);
+  }, [key, items]);
 
-  const removeItem = (productId) =>
-    setItems((prev) => prev.filter((i) => i.productId !== productId));
+  const update = useCallback((fn) => {
+    setState((s) => ({ ...s, items: fn(s.items) }));
+  }, []);
 
-  const clear = () => setItems([]);
+  const addItem = useCallback(
+    (product, quantity = 1) =>
+      update((list) => {
+        const stock = product.stock_quantity;
+        const existing = list.find((i) => i.productId === product.id);
 
-  const count = items.reduce((sum, i) => sum + i.quantity, 0);
+        if (existing) {
+          return list.map((i) =>
+            i.productId === product.id
+              ? { ...i, stock, price: product.price, quantity: clampQuantity(i.quantity + quantity, stock) }
+              : i
+          );
+        }
 
-  // For display only. The server recalculates the real total.
-  const totalCents = items.reduce(
-    (sum, i) => sum + Math.round(Number(i.price) * 100) * i.quantity,
-    0
+        return [
+          ...list,
+          {
+            productId: product.id,
+            name: product.name,
+            sku: product.sku,
+            price: product.price,
+            stock,
+            image_url: product.image_url ?? null,
+            quantity: clampQuantity(quantity, stock),
+          },
+        ];
+      }),
+    [update]
   );
 
-  return (
-    <CartContext.Provider
-      value={{ items, addItem, setQuantity, removeItem, clear, count, total: totalCents / 100 }}
-    >
-      {children}
-    </CartContext.Provider>
+  const setQuantity = useCallback(
+    (productId, value) =>
+      update((list) =>
+        list.map((i) =>
+          i.productId === productId ? { ...i, quantity: clampQuantity(value, i.stock) } : i
+        )
+      ),
+    [update]
   );
+
+  const removeItem = useCallback(
+    (productId) => update((list) => list.filter((i) => i.productId !== productId)),
+    [update]
+  );
+
+  const clear = useCallback(() => update(() => []), [update]);
+
+  const value = useMemo(() => {
+    const total = items.reduce((sum, i) => sum + Number(i.price) * Number(i.quantity), 0);
+    const itemCount = items.reduce((sum, i) => sum + Number(i.quantity), 0);
+    return { items, addItem, setQuantity, removeItem, clear, total, itemCount };
+  }, [items, addItem, setQuantity, removeItem, clear]);
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
-export const useCart = () => useContext(CartContext);
+export function useCart() {
+  const ctx = useContext(CartContext);
+  if (!ctx) throw new Error('useCart must be used inside <CartProvider>');
+  return ctx;
+}

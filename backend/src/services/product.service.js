@@ -14,6 +14,11 @@ const COVER_IMAGE = `(
    LIMIT 1
 ) AS image_url`;
 
+
+const OWNER_NAME = `(
+  SELECT u.name FROM users u WHERE u.id = products.wholesaler_id
+) AS wholesaler_name`;
+
 const isStaff = (user) => user.role === 'admin' || user.role === 'wholesaler';
 
 const assertCanModify = async (productId, user) => {
@@ -28,11 +33,19 @@ const assertCanModify = async (productId, user) => {
   }
 };
 
-const list = async ({ user, page, limit, search }) => {
+const list = async ({ user, page, limit, search, status, mine }) => {
   const conditions = [];
   const params = [];
 
   if (!isStaff(user)) conditions.push('is_active = true');
+
+  if (isStaff(user) && status === 'active') conditions.push('is_active = true');
+  if (isStaff(user) && status === 'inactive') conditions.push('is_active = false');
+
+  if (isStaff(user) && mine) {
+    params.push(user.id);
+    conditions.push(`wholesaler_id = $${params.length}`);
+  }
 
   if (search) {
     params.push(`%${search}%`);
@@ -49,7 +62,7 @@ const list = async ({ user, page, limit, search }) => {
   const offset = (page - 1) * limit;
   const dataParams = [...params, limit, offset];
   const { rows } = await pool.query(
-    `SELECT ${COLUMNS}, ${COVER_IMAGE} FROM products ${where}
+    `SELECT ${COLUMNS}, ${COVER_IMAGE}, ${OWNER_NAME} FROM products ${where}
      ORDER BY id
      LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
     dataParams
@@ -60,6 +73,8 @@ const list = async ({ user, page, limit, search }) => {
     pagination: { page, limit, total: countResult.rows[0].total },
   };
 };
+
+
 
 const getById = async (id, user) => {
   const { rows } = await pool.query(
@@ -273,7 +288,32 @@ const removeImage = async (productId, imageId, user) => {
   await deleteImage(removed.image_url);
 };
 
+
+const setActive = async (id, isActive) => {
+  const { rows: found } = await pool.query(
+    `SELECT p.id, u.status AS owner_status
+       FROM products p
+       LEFT JOIN users u ON u.id = p.wholesaler_id
+      WHERE p.id = $1`,
+    [id]
+  );
+  if (found.length === 0) throw new AppError('Product not found', 404);
+
+  if (isActive && found[0].owner_status && found[0].owner_status !== 'active') {
+    throw new AppError('Reactivate the wholesaler first', 409);
+  }
+
+  const { rows } = await pool.query(
+    `UPDATE products SET is_active = $1, updated_at = NOW()
+      WHERE id = $2 RETURNING ${COLUMNS}`,
+    [isActive, id]
+  );
+  return rows[0];
+};
+
+
+
 module.exports = {
   list, getById, create, update, remove, adjustStock, stockHistory,
-  addImage, setPrimaryImage, removeImage,
+  addImage, setPrimaryImage, removeImage, setActive,
 };

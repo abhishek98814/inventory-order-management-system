@@ -29,6 +29,7 @@ const stockAdjustSchema = z.object({
 });
 
 const updateProductSchema = createProductSchema.omit({ stockQuantity: true });
+const setActiveSchema = z.object({ isActive: z.boolean() });
 
 module.exports = { createProductSchema, updateProductSchema, stockAdjustSchema };
 // module.exports = { createProductSchema, stockAdjustSchema };

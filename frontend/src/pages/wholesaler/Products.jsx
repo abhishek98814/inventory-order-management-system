@@ -1,108 +1,109 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import {
+  AlertTriangle,
+  History,
+  Package,
+  PackagePlus,
+  PackageX,
+  Pencil,
+  Plus,
+  Power,
+  PowerOff,
+  Search,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import useDebounce from '../../hooks/useDebounce';
-import { productService, getErrorMessage } from '../../api/products';
+import {
+  useDeactivateProduct,
+  useProducts,
+  useSetProductActive,
+} from '../../hooks/useProducts';
+import { getErrorMessage } from '../../api/axios';
+import { formatCurrency } from '../../utils/format';
+import PageHeader from '../../components/ui/PageHeader';
+import StatCard from '../../components/ui/StatCard';
+import Button from '../../components/ui/Button';
+import Badge from '../../components/ui/StatusBadge';
+import EmptyState from '../../components/ui/EmptyState';
+import ErrorMessage from '../../components/ui/ErrorMessage';
+import Pagination from '../../components/ui/Pagination';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
+import ProductImage from '../../components/ui/ProductImage';
 import ProductFormModal from '../../components/wholesaler/ProductFormModal';
 import StockModal from '../../components/wholesaler/StockModal';
 import StockHistoryModal from '../../components/wholesaler/StockHistoryModal';
-import ConfirmDialog from '../../components/ui/ConfirmDialog';
 
 const LIMIT = 10;
-const LOW_STOCK = 10;
-
-const money = (v) =>
-  new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(v));
-
-function StatCard({ label, value, tone }) {
-  const tones = {
-    indigo: 'bg-indigo-50 text-indigo-700',
-    amber: 'bg-amber-50 text-amber-700',
-    red: 'bg-red-50 text-red-700',
-  };
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className={`mt-2 inline-block rounded-lg px-3 py-1 text-2xl font-semibold ${tones[tone]}`}>{value}</p>
-    </div>
-  );
-}
+const LOW_STOCK = 10; // same threshold as the admin overview
 
 function StockBadge({ qty }) {
-  if (qty === 0)
-    return <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">Out of stock</span>;
-  if (qty <= LOW_STOCK)
-    return <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">Low · {qty}</span>;
-  return <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">{qty} in stock</span>;
+  if (qty === 0) return <Badge tone="red">Out of stock</Badge>;
+  if (qty <= LOW_STOCK) return <Badge tone="amber">Low: {qty}</Badge>;
+  return <Badge tone="green">{qty} in stock</Badge>;
 }
 
-function ActionButton({ children, onClick, disabled, danger, title }) {
+function IconButton({ label, onClick, disabled, tone = 'default', children }) {
+  const tones = {
+    default: 'text-slate-500 hover:bg-slate-100 hover:text-slate-800',
+    danger: 'text-red-500 hover:bg-red-50',
+    success: 'text-emerald-600 hover:bg-emerald-50',
+  };
   return (
     <button
+      type="button"
+      title={label}
+      aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      title={title}
-      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
-        danger ? 'text-red-600 hover:bg-red-50' : 'text-slate-600 hover:bg-slate-100'
-      }`}
+      className={`rounded-lg bg-transparent p-2 transition disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent ${tones[tone]}`}
     >
       {children}
     </button>
   );
 }
 
-export default function WholesalerProducts() {
+export default function ManageProducts() {
   const { user } = useAuth();
-  const [products, setProducts] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: LIMIT, total: 0 });
-  const [page, setPage] = useState(1);
+  const isAdmin = user.role === 'admin';
+
+  // Wholesalers start on their own products. Admins start on everything.
+  const [mine, setMine] = useState(!isAdmin);
+  const [status, setStatus] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const search = useDebounce(searchInput);
-  const [loading, setLoading] = useState(true);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [page, setPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [stockTarget, setStockTarget] = useState(null);
   const [historyTarget, setHistoryTarget] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [deleting, setDeleting] = useState(false);
+  const [deactivateTarget, setDeactivateTarget] = useState(null);
 
-  const refresh = useCallback(() => setReloadKey((k) => k + 1), []);
+  const { data, isLoading, isFetching, error } = useProducts({
+    page,
+    limit: LIMIT,
+    search: search || undefined,
+    status: status || undefined,
+    mine: mine ? 'true' : undefined,
+  });
 
-  useEffect(() => {
-    setPage(1);
-  }, [search]);
+  const deactivate = useDeactivateProduct();
+  const setActive = useSetProductActive();
 
-  useEffect(() => {
-    let ignore = false;
-    setLoading(true);
-    productService
-      .list({ page, limit: LIMIT, search })
-      .then((d) => {
-        if (ignore) return;
-        setProducts(d.products);
-        setPagination(d.pagination);
-      })
-      .catch((err) => !ignore && toast.error(getErrorMessage(err, 'Failed to load products')))
-      .finally(() => !ignore && setLoading(false));
-    return () => {
-      ignore = true;
-    };
-  }, [page, search, reloadKey]);
-
-  const totalPages = Math.max(Math.ceil(pagination.total / LIMIT), 1);
+  const products = data?.products ?? [];
+  const total = data?.pagination.total ?? 0;
+  const totalPages = Math.max(Math.ceil(total / LIMIT), 1);
 
   const stats = useMemo(
     () => ({
-      total: pagination.total,
       low: products.filter((p) => p.is_active && p.stock_quantity > 0 && p.stock_quantity <= LOW_STOCK).length,
       out: products.filter((p) => p.is_active && p.stock_quantity === 0).length,
     }),
-    [products, pagination.total]
+    [products]
   );
 
-  const canModify = (p) => user.role === 'admin' || p.wholesaler_id === user.id;
+  const canModify = (p) => isAdmin || p.wholesaler_id === user.id;
 
   const openCreate = () => {
     setEditing(null);
@@ -113,164 +114,265 @@ export default function WholesalerProducts() {
     setFormOpen(true);
   };
 
-  const confirmDelete = async () => {
-    setDeleting(true);
+  const confirmDeactivate = async () => {
     try {
-      await productService.remove(deleteTarget.id);
-      toast.success('Product deleted');
-      setDeleteTarget(null);
-      refresh();
+      await deactivate.mutateAsync(deactivateTarget.id);
+      toast.success('Product deactivated');
+      setDeactivateTarget(null);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to delete product'));
-    } finally {
-      setDeleting(false);
+      toast.error(getErrorMessage(err, 'Could not deactivate the product'));
     }
   };
 
+  const reactivate = async (p) => {
+    try {
+      await setActive.mutateAsync({ id: p.id, isActive: true });
+      toast.success(`${p.name} is back on sale`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not reactivate the product'));
+    }
+  };
+
+  const tab = (active) =>
+    `rounded-lg px-4 py-2 text-sm font-medium transition ${
+      active
+        ? 'bg-white text-blue-600 shadow-sm hover:bg-white'
+        : 'bg-transparent text-slate-600 hover:bg-slate-200'
+    }`;
+
+  const resetPage = (fn) => (e) => {
+    fn(e.target.value);
+    setPage(1);
+  };
+
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Products & Inventory</h1>
-          <p className="text-sm text-slate-500">Add, edit and manage your stock.</p>
-        </div>
-        <button
-          onClick={openCreate}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700"
-        >
-          <span className="text-lg leading-none">+</span> Add product
-        </button>
+    <div>
+      <PageHeader
+        title="Products"
+        subtitle={
+          isAdmin
+            ? 'Every product in the store, with the wholesaler who owns it.'
+            : 'Add products, keep stock accurate and manage photos.'
+        }
+        actions={
+          <Button onClick={openCreate}>
+            <Plus size={16} /> Add product
+          </Button>
+        }
+      />
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <StatCard label="Products found" value={total} icon={Package} tone="blue" />
+        <StatCard label="Low stock (this page)" value={stats.low} icon={AlertTriangle} tone="amber" />
+        <StatCard label="Out of stock (this page)" value={stats.out} icon={PackageX} tone="red" />
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Total products" value={stats.total} tone="indigo" />
-        <StatCard label="Low stock (this page)" value={stats.low} tone="amber" />
-        <StatCard label="Out of stock (this page)" value={stats.out} tone="red" />
-      </div>
-
-      {/* Table card */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 p-4">
-          <input
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by name or SKU..."
-            className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 sm:max-w-sm"
-          />
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-5 py-3">Product</th>
-                <th className="px-5 py-3">Price</th>
-                <th className="px-5 py-3">Stock</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading &&
-                Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i}>
-                    <td colSpan={5} className="px-5 py-4">
-                      <div className="h-5 animate-pulse rounded bg-slate-100" />
-                    </td>
-                  </tr>
-                ))}
-
-              {!loading && products.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-5 py-16 text-center">
-                    <p className="text-base font-medium text-slate-700">No products found</p>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {search ? 'Try a different search.' : 'Click "Add product" to create your first one.'}
-                    </p>
-                  </td>
-                </tr>
-              )}
-
-              {!loading &&
-                products.map((p) => {
-                  const allowed = canModify(p);
-                  return (
-                    <tr key={p.id} className={`hover:bg-slate-50/60 ${!p.is_active ? 'opacity-60' : ''}`}>
-                      <td className="px-5 py-4">
-                        <p className="font-medium text-slate-900">{p.name}</p>
-                        <p className="text-xs text-slate-500">SKU: {p.sku}</p>
-                      </td>
-                      <td className="px-5 py-4 font-medium text-slate-800">{money(p.price)}</td>
-                      <td className="px-5 py-4"><StockBadge qty={p.stock_quantity} /></td>
-                      <td className="px-5 py-4">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                            p.is_active ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-500'
-                          }`}
-                        >
-                          {p.is_active ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex justify-end gap-1">
-                          <ActionButton disabled={!allowed || !p.is_active} onClick={() => setStockTarget(p)} title={allowed ? 'Adjust stock' : 'Not your product'}>
-                            Stock
-                          </ActionButton>
-                          <ActionButton disabled={!allowed} onClick={() => setHistoryTarget(p)}>
-                            History
-                          </ActionButton>
-                          <ActionButton disabled={!allowed || !p.is_active} onClick={() => openEdit(p)}>
-                            Edit
-                          </ActionButton>
-                          <ActionButton danger disabled={!allowed || !p.is_active} onClick={() => setDeleteTarget(p)}>
-                            Delete
-                          </ActionButton>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm text-slate-600">
-          <span>
-            Page {page} of {totalPages} · {pagination.total} products
-          </span>
-          <div className="flex gap-2">
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center">
+          <div className="flex w-fit gap-1 rounded-xl bg-slate-100 p-1">
             <button
-              onClick={() => setPage((p) => Math.max(p - 1, 1))}
-              disabled={page === 1 || loading}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 disabled:opacity-40"
+              type="button"
+              className={tab(mine)}
+              onClick={() => {
+                setMine(true);
+                setPage(1);
+              }}
             >
-              Previous
+              Mine
             </button>
             <button
-              onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-              disabled={page >= totalPages || loading}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 disabled:opacity-40"
+              type="button"
+              className={tab(!mine)}
+              onClick={() => {
+                setMine(false);
+                setPage(1);
+              }}
             >
-              Next
+              All
             </button>
           </div>
+
+          <div className="relative flex-1 lg:max-w-sm">
+            <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              value={searchInput}
+              onChange={resetPage(setSearchInput)}
+              placeholder="Search by name or SKU"
+              className="mt-0 w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+            />
+          </div>
+
+          <select
+            value={status}
+            onChange={resetPage(setStatus)}
+            className="mt-0 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 lg:w-44"
+          >
+            <option value="">Any status</option>
+            <option value="active">Active</option>
+            <option value="inactive">Deactivated</option>
+          </select>
         </div>
+
+        {error ? (
+          <div className="p-4"><ErrorMessage error={error} /></div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-3">Product</th>
+                  <th className="px-5 py-3">Owner</th>
+                  <th className="px-5 py-3">Price</th>
+                  <th className="px-5 py-3">Stock</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {isLoading &&
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={i}>
+                      <td colSpan={6} className="px-5 py-4">
+                        <div className="h-8 animate-pulse rounded bg-slate-100" />
+                      </td>
+                    </tr>
+                  ))}
+
+                {!isLoading && products.length === 0 && (
+                  <tr>
+                    <td colSpan={6}>
+                      <EmptyState
+                        icon={Package}
+                        title="No products found"
+                        text={
+                          search || status
+                            ? 'Try a different search or filter.'
+                            : mine
+                              ? 'You have not added any products yet.'
+                              : 'There are no products yet.'
+                        }
+                        action={
+                          !search && !status && (
+                            <Button onClick={openCreate}>
+                              <Plus size={16} /> Add product
+                            </Button>
+                          )
+                        }
+                      />
+                    </td>
+                  </tr>
+                )}
+
+                {!isLoading &&
+                  products.map((p) => {
+                    const allowed = canModify(p);
+                    const why = allowed ? null : 'Not your product';
+
+                    return (
+                      <tr key={p.id} className={`hover:bg-slate-50/60 ${p.is_active ? '' : 'opacity-60'}`}>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+                            <ProductImage
+                              src={p.image_url}
+                              alt={p.name}
+                              iconSize={20}
+                              className="h-12 w-12 shrink-0 rounded-lg"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate font-medium text-slate-900">{p.name}</p>
+                              <p className="text-xs text-slate-500">SKU: {p.sku}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3 text-slate-600">
+                          {p.wholesaler_id === user.id ? 'You' : p.wholesaler_name || 'Unassigned'}
+                        </td>
+                        <td className="px-5 py-3 font-medium text-slate-800">{formatCurrency(p.price)}</td>
+                        <td className="px-5 py-3"><StockBadge qty={p.stock_quantity} /></td>
+                        <td className="px-5 py-3">
+                          <Badge tone={p.is_active ? 'blue' : 'slate'}>
+                            {p.is_active ? 'Active' : 'Deactivated'}
+                          </Badge>
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex justify-end">
+                            <IconButton
+                              label={why || 'Adjust stock'}
+                              disabled={!allowed || !p.is_active}
+                              onClick={() => setStockTarget(p)}
+                            >
+                              <PackagePlus size={18} />
+                            </IconButton>
+                            <IconButton
+                              label={why || 'Stock history'}
+                              disabled={!allowed}
+                              onClick={() => setHistoryTarget(p)}
+                            >
+                              <History size={18} />
+                            </IconButton>
+                            <IconButton
+                              label={why || 'Edit product and photos'}
+                              disabled={!allowed}
+                              onClick={() => openEdit(p)}
+                            >
+                              <Pencil size={18} />
+                            </IconButton>
+
+                            {p.is_active ? (
+                              <IconButton
+                                label={why || 'Deactivate product'}
+                                tone="danger"
+                                disabled={!allowed}
+                                onClick={() => setDeactivateTarget(p)}
+                              >
+                                <PowerOff size={18} />
+                              </IconButton>
+                            ) : (
+                              isAdmin && (
+                                <IconButton
+                                  label="Reactivate product"
+                                  tone="success"
+                                  disabled={setActive.isPending}
+                                  onClick={() => reactivate(p)}
+                                >
+                                  <Power size={18} />
+                                </IconButton>
+                              )
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          noun="products"
+          onChange={setPage}
+          disabled={isFetching}
+        />
       </div>
 
-      {/* Modals */}
-      <ProductFormModal open={formOpen} onClose={() => setFormOpen(false)} product={editing} onSaved={refresh} />
-      <StockModal open={Boolean(stockTarget)} onClose={() => setStockTarget(null)} product={stockTarget} onSaved={refresh} />
+      <ProductFormModal open={formOpen} onClose={() => setFormOpen(false)} product={editing} />
+      <StockModal open={Boolean(stockTarget)} onClose={() => setStockTarget(null)} product={stockTarget} />
       <StockHistoryModal open={Boolean(historyTarget)} onClose={() => setHistoryTarget(null)} product={historyTarget} />
+
       <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onClose={() => !deleting && setDeleteTarget(null)}
-        onConfirm={confirmDelete}
-        loading={deleting}
-        title="Delete product"
-        message={`Are you sure you want to delete "${deleteTarget?.name}"? Customers will no longer see it.`}
+        open={Boolean(deactivateTarget)}
+        onClose={() => !deactivate.isPending && setDeactivateTarget(null)}
+        onConfirm={confirmDeactivate}
+        loading={deactivate.isPending}
+        title="Deactivate product"
+        confirmLabel="Deactivate"
+        message={`Deactivate "${deactivateTarget?.name}"? Customers will no longer see it or be able to order it.${
+          isAdmin ? '' : ' Only an admin can reactivate it.'
+        }`}
       />
     </div>
   );

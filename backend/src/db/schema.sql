@@ -7,6 +7,8 @@ CREATE TABLE users (
   password_hash VARCHAR(255) NOT NULL,
   role          VARCHAR(20)  NOT NULL DEFAULT 'customer'
                 CHECK (role IN ('admin', 'wholesaler', 'customer')),
+  status        VARCHAR(20)  NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'pending', 'suspended')),
   avatar_url    VARCHAR(255),
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
@@ -61,10 +63,12 @@ CREATE TABLE stock_movements (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_orders_customer_id    ON orders(customer_id);
-CREATE INDEX idx_order_items_order_id  ON order_items(order_id);
-CREATE INDEX idx_products_wholesaler   ON products(wholesaler_id);
+CREATE INDEX idx_orders_customer_id     ON orders(customer_id);
+CREATE INDEX idx_order_items_order_id   ON order_items(order_id);
+CREATE INDEX idx_products_wholesaler    ON products(wholesaler_id);
 CREATE INDEX idx_product_images_product ON product_images(product_id);
+CREATE INDEX idx_users_role_status      ON users(role, status);
 
+-- At most one primary image per product
 CREATE UNIQUE INDEX uq_product_primary_image
   ON product_images(product_id) WHERE is_primary = TRUE;

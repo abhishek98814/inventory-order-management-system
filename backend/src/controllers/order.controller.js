@@ -25,13 +25,25 @@ const listMine = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data });
 });
 
+// const listAll = asyncHandler(async (req, res) => {
+//   const data = await orderService.list({
+//     status: parseStatus(req.query),
+//     ...parsePaging(req.query),
+//   });
+//   res.status(200).json({ status: 'success', data });
+// });
+
+
 const listAll = asyncHandler(async (req, res) => {
   const data = await orderService.list({
+    wholesalerId: req.user.role === 'wholesaler' ? req.user.id : undefined,
     status: parseStatus(req.query),
     ...parsePaging(req.query),
   });
   res.status(200).json({ status: 'success', data });
 });
+
+
 
 const getOne = asyncHandler(async (req, res) => {
   const order = await orderService.getById(Number(req.params.id), req.user);
@@ -43,9 +55,19 @@ const cancel = asyncHandler(async (req, res) => {
   res.status(200).json({ status: 'success', data: { order } });
 });
 
+// const updateStatus = asyncHandler(async (req, res) => {
+//   const order = await orderService.updateStatus(Number(req.params.id), req.body.status);
+//   res.status(200).json({ status: 'success', data: { order } });
+// });
+
+
 const updateStatus = asyncHandler(async (req, res) => {
-  const order = await orderService.updateStatus(Number(req.params.id), req.body.status);
+  const order = await orderService.updateStatus(Number(req.params.id), req.body.status, req.user);
   res.status(200).json({ status: 'success', data: { order } });
 });
+
+
+
+
 
 module.exports = { place, listMine, listAll, getOne, cancel, updateStatus };

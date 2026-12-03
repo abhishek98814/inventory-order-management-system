@@ -169,3 +169,7 @@ I worked on feature branches (auth, products, orders, customers, users, tests, f
 ## Use of AI
 
 [Write this yourself, honestly. For example: "I used AI for boilerplate like config files and form layouts, and to help me understand errors. I wrote and understand the main logic: the login and role checks, and the order transaction. I tested the app myself."]
+
+
+
+<!-- abhishek890@  abhi@gmail.com -->

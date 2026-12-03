@@ -18,7 +18,7 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    {/* <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
           <CartProvider>
@@ -26,6 +26,15 @@ createRoot(document.getElementById('root')).render(
           </CartProvider>
         </AuthProvider>
       </BrowserRouter>
-    </QueryClientProvider>
+    </QueryClientProvider> */}
+    <QueryClientProvider client={queryClient}>
+  <BrowserRouter>
+    <AuthProvider>
+      <CartProvider>
+        <App />
+      </CartProvider>
+    </AuthProvider>
+  </BrowserRouter>
+</QueryClientProvider>
   </StrictMode>
 );

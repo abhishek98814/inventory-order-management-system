@@ -6,13 +6,31 @@ const parsePaging = (query) => ({
   limit: Math.min(Math.max(parseInt(query.limit, 10) || 20, 1), 100),
 });
 
+// const list = asyncHandler(async (req, res) => {
+//   const { page, limit } = parsePaging(req.query);
+//   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+
+//   const data = await productService.list({ user: req.user, page, limit, search });
+//   res.status(200).json({ status: 'success', data });
+// });
+
+
 const list = asyncHandler(async (req, res) => {
   const { page, limit } = parsePaging(req.query);
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  const status = ['active', 'inactive'].includes(req.query.status) ? req.query.status : undefined;
+  const mine = req.query.mine === 'true';
 
-  const data = await productService.list({ user: req.user, page, limit, search });
+  const data = await productService.list({ user: req.user, page, limit, search, status, mine });
   res.status(200).json({ status: 'success', data });
 });
+
+const setActive = asyncHandler(async (req, res) => {
+  const product = await productService.setActive(Number(req.params.id), req.body.isActive);
+  res.status(200).json({ status: 'success', data: { product } });
+});
+
+
 
 const getOne = asyncHandler(async (req, res) => {
   const product = await productService.getById(Number(req.params.id), req.user);
@@ -75,7 +93,8 @@ const removeImage = asyncHandler(async (req, res) => {
   res.status(204).send();
 });
 
+
 module.exports = {
   list, getOne, create, update, adjustStock, remove, stockHistory,
-  addImage, setPrimaryImage, removeImage,
+  addImage, setPrimaryImage, removeImage, setActive,
 };
