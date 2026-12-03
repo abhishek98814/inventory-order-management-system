@@ -282,7 +282,6 @@ const placeOrder = async (customerId, items) => {
   });
 };
 
-// Cancel order and restore inventory
 const cancel = async (orderId, user) => {
   const client = await pool.connect();
 
@@ -369,7 +368,6 @@ const cancel = async (orderId, user) => {
   return getById(orderId, user);
 };
 
-// Allowed transitions: pending -> confirmed -> shipped
 const REQUIRED_PREVIOUS = {
   confirmed: 'pending',
   shipped: 'confirmed',

@@ -8,7 +8,6 @@ const LOW_STOCK = 10;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USER_COLUMNS = 'id, name, email, role, status, created_at';
 
-/* ---------- Stats (shape matches the Overview page) ---------- */
 
 const getStats = async () => {
   const [users, products, orders] = await Promise.all([
@@ -51,7 +50,7 @@ const getStats = async () => {
   };
 };
 
-/* ---------- Users ---------- */
+
 
 const listUsers = async ({ page, limit, search, role, status }) => {
   const conditions = [];
@@ -129,7 +128,6 @@ const updateRole = async (id, role, actor) => {
   return rows[0];
 };
 
-// Approve / reject / suspend / reactivate. "Approve" = status "active".
 const updateStatus = async (id, status, actor) => {
   if (!['active', 'suspended'].includes(status)) throw new AppError('Invalid status', 400);
   if (id === actor.id) throw new AppError('You cannot change your own status', 400);
@@ -142,7 +140,7 @@ const updateStatus = async (id, status, actor) => {
   return rows[0];
 };
 
-/* ---------- Products (moderation) ---------- */
+
 
 const listProducts = async ({ page, limit, search, status }) => {
   const conditions = [];

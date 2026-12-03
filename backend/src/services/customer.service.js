@@ -35,7 +35,6 @@ const list = async ({ search, page, limit }) => {
 };
 
 const getById = async (id) => {
-  // Explicit column list: password_hash is never selected
   const { rows } = await pool.query(
     `SELECT id, name, email, created_at
        FROM users
